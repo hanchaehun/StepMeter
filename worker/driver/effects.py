@@ -114,6 +114,15 @@ class EffectObserver:
             else:
                 self.navigated_frames.add(frame)
 
+    def _inside_navigated_subframe(self, frame, parents):
+        """Whether an ancestor below the main frame got a new document inside the window."""
+        parent = parents.get(frame)
+        while parent is not None and parent != self.page.main_frame:
+            if parent in self.navigated_frames:
+                return True
+            parent = parents.get(parent)
+        return False
+
     async def _frame_shown(self, frame):
         """Whether a subframe's element is visible and overlaps the viewport; None if it is gone."""
         try:
@@ -176,6 +185,8 @@ class EffectObserver:
                 await frame.evaluate(script, {'key': key, 'target': target if frame == target_frame else None,
                                               'duration': self.window_ms})
                 frames.append(frame)
+            # Recorded now: a frame that detaches during the window no longer knows its parent.
+            parents = {frame: getattr(frame, 'parent_frame', None) for frame in frames}
             # Installation and preparation (target recheck, safety guard) do not consume the window.
             if prepare is not None:
                 await prepare()
@@ -208,6 +219,10 @@ class EffectObserver:
                         lost_context = True
                     elif shown:
                         dom = True
+                elif self._inside_navigated_subframe(frame, parents):
+                    # Gone with its parent document (e.g. small iframes inside a calendar iframe
+                    # that loads the next month): that subframe's own frame element decides.
+                    continue
                 else:
                     lost_context = True
             opts = dict(ignored_query_keys=self.ignored_query_keys, hash_routes=self.hash_routes)

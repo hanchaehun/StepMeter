@@ -15,7 +15,7 @@
 | `role` | 문자열 \| `null` | dom-accessibility-api `getRole` (암묵 역할 포함). 역할이 없으면 `null` |
 | `name` | 문자열 (≤1000자) | dom-accessibility-api `computeAccessibleName`, 공백 정리. 이름이 없으면 `""` |
 | `landmark` | `banner` `navigation` `main` `complementary` `contentinfo` `search` `form` `region` \| `null` | 가장 가까운 랜드마크 조상. `form`·`region`은 이름이 있을 때만 |
-| `label_text` | 문자열 (≤200자) \| `null` | **이름이 없을 때만** 조상 3단계 안에서 처음 보이는 글자. 이름 없는 요소 매칭 지문용(7.2) |
+| `label_text` | 문자열 (≤200자) \| `null` | **이름이 없을 때만** 조상 3단계 안에서 처음 보이는 글자. 손 모양 커서로만 수집한 요소(`worker/collect/README.md`)는 자기 글자를 먼저 본다. 이름 없는 요소 매칭 지문용(7.2) |
 | `inline_in_text` | bool | 링크 역할 + `display: inline*` + 같은 부모에 글자 노드가 있음. 타겟 크기 예외(5.4) |
 | `context` | `document` `open_shadow` `same_origin_iframe` | 요소가 있는 곳 |
 | `viewport` | `{width, height}` | |

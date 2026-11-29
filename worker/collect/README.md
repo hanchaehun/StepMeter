@@ -27,6 +27,12 @@ snap = await snapshot(page, el_id)  # ElementSnapshot (click·type 직전)
   `switch`·`combobox`·`treeitem`·`slider`·`spinbutton`·`searchbox`·`textbox`. 역할은 `role` 속성으로만 고른다(native
   `<option>`은 `<select>`로 다룬다). cmdk CommandItem(tabindex 없음)·Radix SelectItem(tabindex=-1)처럼 키보드 포커스를
   목록이 관리하는 옵션도 보이면 수집한다. `benchmark/baseline_llm.py`와 `human-study/collect.js`의 목록은 각자 고정이라 바꾸지 않았다.
+- 손 모양 커서 요소(11/29): 위 목록에 없어도 계산된 `cursor`가 `pointer`로 시작되는 가장 바깥 요소(부모는 pointer가 아님)를
+  수집한다. 역할·onclick 없이 JS로 클릭을 붙인 달력 날짜 칸·화살표(play33 Air Datepicker)가 대상이다. 조작 요소 안에 있거나
+  조작 요소를 품은 것, `label`은 제외한다. 이름이 없으면 `label_text`는 자기 글자부터 본다(날짜 칸 "3").
+  개발 앱 4개 기준판 8과업의 시작 화면(스크롤 전체) 목록은 이 변경 전후가 같았다.
+- `wait_for_first_elements`: 첫 화면 요소가 0개면 최대 3초 기다리고, 문서가 아직 로딩 중(`readyState`가 `complete` 전)이면
+  최대 30초까지 기다린다. 오아시스는 load(약 10초) 뒤에야 화면을 보여 줘서, 3초 뒤 로딩 원만 보고 반복·오류로 끝났다.
 - `sort`: 에이전트가 30개를 고를 때만 쓰는 정렬 전용 필드(#75). `overlay`는 가장 가까운 조상에 열린 겹침 층
   (`dialog[open]`, `[role=dialog]`, `[role=alertdialog]`, `[aria-modal="true"]`, `[role=listbox]`, `[role=menu]`)이 있는지,
   `text_input`은 텍스트 입력칸(input text·email·search·password·tel·url·number, textarea, 역할 textbox·searchbox·combobox)인지다.

@@ -25,6 +25,16 @@ let firstView = new WeakMap();
 const isInteractive = (el) =>
   el.matches(INTERACTIVE) || (el.hasAttribute("tabindex") && el.tabIndex >= 0);
 
+// 역할·onclick·tabindex 없이 JS로 클릭을 붙인 요소(play33 Air Datepicker의 달력 화살표·날짜 칸 div).
+// 손 모양 커서가 시작되는 가장 바깥 요소만 본다(안쪽 글자·아이콘은 따로 잡지 않음).
+// 이미 조작 요소이거나 그 안에 있거나 조작 요소를 품으면 제외하고, label은 연결된 입력칸으로 다룬다.
+function isPointerTarget(el) {
+  if (el.tagName === "LABEL" || el.closest(INTERACTIVE) || el.querySelector(INTERACTIVE)) return false;
+  if (getComputedStyle(el).cursor !== "pointer") return false;
+  const parent = el.parentElement;
+  return !parent || getComputedStyle(parent).cursor !== "pointer";
+}
+
 const clean = (text, max) => text.replace(/\s+/g, " ").trim().slice(0, max);
 const nameOf = (el) => clean(computeAccessibleName(el, { hidden: !!labelProxy(el) }), 1000);
 const roleOf = (el) => getRole(el) || null;
@@ -64,7 +74,7 @@ function frameOffset(iframe, ox, oy) {
 // Cross-origin frames and closed shadow roots remain out of scope (ADR 0011).
 function* walk(root, context, ox, oy) {
   for (const el of root.querySelectorAll("*")) {
-    if (isInteractive(el)) yield { el, context, ox, oy };
+    if (isInteractive(el) || isPointerTarget(el)) yield { el, context, ox, oy };
     if (el.shadowRoot) yield* walk(el.shadowRoot, "open_shadow", ox, oy);
     if (el.tagName === "IFRAME") {
       let doc = null;
@@ -211,6 +221,11 @@ function stateOf(el, role) {
 }
 
 function labelText(el) {
+  // 손 모양 커서로만 수집한 요소(달력 날짜 칸 "3")는 자기 글자가 먼저다. 기존 수집 요소는 지금처럼 조상부터.
+  if (!isInteractive(el) && isPointerTarget(el)) {
+    const own = clean(el.innerText || "", 200);
+    if (own) return own;
+  }
   let a = el;
   for (let i = 0; i < 3 && (a = up(a)); i++) {
     const text = clean(a.innerText || "", 200);

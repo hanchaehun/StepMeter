@@ -197,6 +197,23 @@ class AgentReviewTests(unittest.IsolatedAsyncioTestCase):
    a=s.scalar(select(Attempt).where(Attempt.run_id==self.run_id))
    self.assertEqual(a.end_reason,'success')
    self.assertEqual(s.scalar(select(Step.effect_type).where(Step.attempt_id==a.id,Step.idx==0)),'dom_mutation')
+ async def test_calendar_month_change_with_inner_iframes_is_a_reaction(self):
+  # 포인트나인 12월: 보이는 달력 iframe 안의 '다음 달'을 누르면 달력 iframe이 새 문서로 바뀌고 그 안의 작은 iframe도 함께 사라진다.
+  # 달력 iframe이 새 문서를 보여 주므로 화면 변화다(EFFECTS.md 하위 iframe 예외). 시도는 오류로 끝나지 않는다
+  # file:// 문서끼리는 다른 출처라 안쪽 요소를 고를 수 없어서, 같은 출처인 srcdoc iframe으로 만든다
+  self.path.write_text('<!doctype html><iframe srcdoc="<a href=\'about:blank\'>다음 달</a><iframe style=\'display:none\'></iframe>" style="width:300px;height:200px"></iframe><p>complete</p>')
+  await self.run_replies([action('click',target=1),DONE])
+  with self.factory() as s:
+   a=s.scalar(select(Attempt).where(Attempt.run_id==self.run_id))
+   self.assertEqual(a.end_reason,'success')
+   self.assertEqual(s.scalar(select(Step.effect_type).where(Step.attempt_id==a.id,Step.idx==0)),'dom_mutation')
+ async def test_inner_iframe_removed_without_navigation_still_ends_attempt(self):
+  # 부모 iframe은 그대로인데 안쪽 iframe만 사라지면 그 안의 활동을 볼 수 없으므로 지금처럼 오류다(fail-closed)
+  self.path.write_text('<!doctype html><iframe srcdoc="<button onclick=\'this.nextElementSibling.remove()\'>닫기</button><iframe style=\'display:none\'></iframe>" style="width:300px;height:200px"></iframe><p>complete</p>')
+  await self.run_replies([action('click',target=1),DONE])
+  with self.factory() as s:
+   a=s.scalar(select(Attempt).where(Attempt.run_id==self.run_id))
+   self.assertEqual((a.end_reason,a.end_detail),('error','EffectObservationError'))
  async def test_auto_remeasure_without_base_path_runs_agent(self):
   # #72: 기준 측정에 대표 경로가 없으면(1차 시도가 모두 실패) auto 재측정은 오류 대신 재생을 건너뛰고 에이전트로 잰다
   with self.factory.begin() as s:
