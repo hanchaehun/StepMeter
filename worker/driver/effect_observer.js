@@ -1,7 +1,7 @@
 ({key, target, duration}) => {
   let until = 0;
   const result = {dom: false, modal: false, incomplete: false};
-  const noiseTokens = new Set(['carousel','swiper','slider','slick','banner','ad']);
+  const noiseTokens = new Set(['carousel','swiper','slider','slick','banner','ad','MuiTouchRipple-root','MuiTouchRipple-ripple','MuiTouchRipple-child']);
   const roots = new Set();
   const observers = [];
   const known = new Map();

@@ -137,3 +137,50 @@ class VisibilityTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(observer.aclose)
         result = await observer.click(self.page.locator('button'))
         self.assertEqual(result.effect_type, 'dom_mutation')
+
+    async def test_inert_button_touch_ripple_is_ignored_on_repeated_clicks(self):
+        # MUI TouchRipple처럼 클릭 시 버튼 내부에 리플 span을 삽입·페이드아웃·제거해도 기능이 없으면 no_change다.
+        await self.page.set_content('''<style>
+            .MuiTouchRipple-root{position:absolute;inset:0;pointer-events:none}
+            .MuiTouchRipple-child{display:block;width:24px;height:24px;opacity:1;transition:opacity 40ms}
+            .MuiTouchRipple-childLeaving{opacity:0}
+            </style><button type="button" style="position:relative;width:36px;height:36px"><svg width="16" height="16"><path d="M0 0h16v16z"/></svg></button>
+            <script>
+            const btn=document.querySelector('button');
+            btn.addEventListener('click',()=>{
+              let root=btn.querySelector('.MuiTouchRipple-root');
+              if(!root){root=document.createElement('span');root.className='MuiTouchRipple-root';btn.appendChild(root);}
+              const ripple=document.createElement('span');
+              ripple.className='MuiTouchRipple-ripple MuiTouchRipple-rippleVisible';
+              const child=document.createElement('span');
+              child.className='MuiTouchRipple-child';
+              ripple.appendChild(child);root.appendChild(ripple);
+              requestAnimationFrame(()=>child.classList.add('MuiTouchRipple-childLeaving'));
+              setTimeout(()=>ripple.remove(),120);
+            });
+            </script>''')
+        for _ in range(3):
+            result = await self.observer.click(self.page.locator('button'))
+            self.assertEqual(result.effect_type, 'no_change')
+            self.assertEqual(evaluate('click', result.effect_type).rule_id, 'R03')
+
+    async def test_responsive_button_with_touch_ripple_still_counts_as_dom_mutation(self):
+        await self.page.set_content('''<style>
+            .MuiTouchRipple-root{position:absolute;inset:0;pointer-events:none}
+            .MuiTouchRipple-child{display:block;width:24px;height:24px;opacity:1}
+            </style><button type="button" style="position:relative;width:36px;height:36px"><svg width="16" height="16"><path d="M0 0h16v16z"/></svg></button>
+            <script>
+            const btn=document.querySelector('button');
+            btn.addEventListener('click',()=>{
+              let root=btn.querySelector('.MuiTouchRipple-root');
+              if(!root){root=document.createElement('span');root.className='MuiTouchRipple-root';btn.appendChild(root);}
+              const ripple=document.createElement('span');
+              ripple.className='MuiTouchRipple-ripple MuiTouchRipple-rippleVisible';
+              root.appendChild(ripple);
+              btn.querySelector('svg').innerHTML='<circle cx="8" cy="8" r="6"/>';
+              setTimeout(()=>ripple.remove(),120);
+            });
+            </script>''')
+        result = await self.observer.click(self.page.locator('button'))
+        self.assertEqual(result.effect_type, 'dom_mutation')
+        self.assertIsNone(evaluate('click', result.effect_type))
