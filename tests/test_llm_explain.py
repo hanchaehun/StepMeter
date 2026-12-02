@@ -12,7 +12,7 @@ from apps.api.db.models import AccessCode, Base, Issue, LlmCall, Project, Run, T
 # 불러오면서 sqlite에서 JSONB를 쓰게 하는 등록도 된다.
 from tests import test_agent_core as core
 from worker.llm.base import LLMResult
-from worker.llm.explain import IssueText, apply, explain_run, generate, group, parse, user_text
+from worker.llm.explain import AUDIENCE, IssueText, apply, explain_run, generate, group, parse, user_text
 from worker.llm.fake import FakeAdapter
 
 R02_TARGET = ' 대상: ["#apply"]'
@@ -48,11 +48,39 @@ class TextTests(unittest.TestCase):
 
     def test_line_format(self):
         self.assertEqual(user_text(group([issue(1)])),
-                         '1|작은 타겟|높음|16|24|button/button/신청하기//main|타겟이 24px 최소 크기·간격 기준에 미달합니다.')
+                         '1|작은 타겟|손이 떨리거나 손가락으로 누르는 사람|높음|16|24|button/button/신청하기//main'
+                         '|타겟이 24px 최소 크기·간격 기준에 미달합니다.')
 
     def test_missing_values_are_dash(self):
         line = user_text(group([issue(1, 'R04', None, None, None, '가려져 있습니다.')]))
-        self.assertEqual(line, '1|가려진 요소|높음|-|-|-|가려져 있습니다.')
+        self.assertEqual(line, '1|가려진 요소|모든 사용자|높음|-|-|-|가려져 있습니다.')
+
+    def test_audience_column_follows_rule_name(self):
+        # 영향받는 사람은 규칙별 고정 문장이고 규칙 이름 바로 뒤 칸이다 (explain_v2)
+        lines = user_text(group([
+            issue(1, 'R02', 3.59, 4.5, 'button|button|결과 조회하기||main', '글자 대비가 기준보다 낮습니다.'),
+            issue(2, 'R10', None, None, 'button|button|||main', '이름이 없습니다.'),
+        ])).split('\n')
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(lines[0].startswith(
+            '1|대비 부족|시력이 약한 사람, 나이가 많은 사람, 햇빛 아래에서 화면을 보는 사람|높음|3.59|4.5|'), lines[0])
+        self.assertTrue(lines[1].startswith(
+            '2|이름 없는 요소|화면 낭독기를 쓰는 시각장애인, 음성으로 조작하는 사람|높음|-|-|'), lines[1])
+
+    def test_loop_line_says_it_was_seen_by_the_ai(self):
+        # 반복 루프는 사람 대신 "AI 측정에서 확인됨"을 보낸다 (explain_v2)
+        line = user_text(group([issue(1, 'R05', None, None, None, '같은 화면과 행동을 반복해 측정이 멈췄습니다.')]))
+        self.assertEqual(line, '1|반복 루프|AI 측정에서 확인됨, 사람은 다를 수 있음|높음|-|-|-'
+                               '|같은 화면과 행동을 반복해 측정이 멈췄습니다.')
+
+    def test_rule_without_audience_entry_is_everyone(self):
+        line = user_text(group([issue(1, 'R99', None, None, None, '설명')]))
+        self.assertEqual(line, '1|R99|모든 사용자|높음|-|-|-|설명')
+
+    def test_audience_text_has_no_digits(self):
+        # 이 칸에 숫자가 있으면 답의 "입력에 없던 숫자" 검사가 그 숫자를 통과시킨다
+        for rule_id, text in AUDIENCE.items():
+            self.assertNotRegex(text, r'\d', rule_id)
 
     def test_parse_keeps_only_known_complete_answers(self):
         text = '설명입니다 ' + answer((1, ' 버튼이 작습니다. ', '키우세요.'), (2, '모름', '모름'),
@@ -79,7 +107,7 @@ class GenerateTests(unittest.IsolatedAsyncioTestCase):
         result, out = await generate(adapter, [issue(1), issue(2)], run_id=7)
         self.assertEqual(len(adapter.received), 1)
         request = adapter.received[0]
-        self.assertEqual((request.purpose, request.prompt_version, request.run_id), ('explain', 'explain_v1', 7))
+        self.assertEqual((request.purpose, request.prompt_version, request.run_id), ('explain', 'explain_v2', 7))
         self.assertEqual(set(out), {1, 2})
         self.assertEqual(out[1][1], '24px 이상으로 키우세요.')
         self.assertEqual(result.cost_usd, 0.001)
@@ -151,7 +179,7 @@ class DbTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[self.ids[2]].suggestion, '덮는 요소를 치우세요.')
         with self.factory() as s:
             call = s.scalar(select(LlmCall))
-            self.assertEqual((call.purpose, call.prompt_version), ('explain', 'explain_v1'))
+            self.assertEqual((call.purpose, call.prompt_version), ('explain', 'explain_v2'))
             self.assertAlmostEqual(s.get(Run, self.run_id).cost_usd, 0.001)
 
     async def test_answer_length_raised_only_during_call(self):

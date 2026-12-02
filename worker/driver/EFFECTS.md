@@ -38,9 +38,10 @@ classification. Caller must retry a fresh observation or report that error.
 iframe 요소를 찾을 수 없으면(떨어져 나감) 그대로 오류이고, 주 프레임이 같은 주소로 새로고침되는 경우도 그대로 오류다.
 그 하위 iframe 안에 있던 iframe이 새 문서와 함께 사라지면(다음 달을 불러오는 달력 iframe 안의 작은 iframe) 따로 오류로 치지 않고, 새 문서로 이동한 그 하위 iframe의 판정을 따른다. 부모 iframe은 그대로인데 안쪽 iframe만 사라지면 그대로 오류다.
 관찰 중 새로 붙은 iframe(누르면 달력 iframe을 새로 만드는 예약 사이트)도 같은 규칙이다. 새로 붙은 iframe에는 관찰기가 없으므로, 그 안에서 뜬 모달은 modal_change가 아니라 화면 변화(dom_mutation)로 기록된다.
-Cross-origin frame ancestry and rotated/skewed/3D frame transforms are explicitly
-incomplete, not silently treated as visible or no_change. Arbitrary clip-path,
-rounded-corner clipping and pixel-level occlusion are not modeled by this observer.
+Rotated/skewed/3D frame transforms are explicitly incomplete, not silently treated
+as visible or no_change. Arbitrary clip-path, rounded-corner clipping and
+pixel-level occlusion are not modeled by this observer.
+다른 출처 iframe(댓글 위젯, 영상, 지도 등)은 자기가 페이지 어디에 놓였는지 안에서 읽을 수 없다. 그 안의 관찰기는 iframe 자기 화면 기준으로 판정하고(`frameLocal`), 밖에서 그 iframe 요소가 화면 안에 보이는지 확인한다([ADR 0013](../../docs/adr/0013-cross-origin-frame-effects.md)). 보이면 그 안의 변화를 같은 출처 iframe처럼 세고, 숨겨졌거나 화면 밖이면 세지 않는다. iframe 요소를 찾을 수 없으면 그대로 오류다. iframe이 화면에 일부만 걸쳐 있으면 잘린 부분의 변화도 셀 수 있다.
 
 
 DOM exclusions: invisible/offscreen nodes, ancestors with role timer/marquee,

@@ -73,7 +73,7 @@ export const RULES: Record<RuleId, RuleDef> = {
     name: '먼 이동 + 작은 타겟',
     title: (c) => `${c.element}까지 멀고 작음 (ID ${n(c.measured)}bit)`,
     measure: (c) => (c.measured === null ? null : `${n(c.measured)}bit${c.size ? ` · 크기 ${c.size.w}×${c.size.h}px` : ''}`),
-    passedReason: '32px 미만 타겟 없음',
+    passedReason: '멀리 있는 24px 미만 타겟 없음',
   },
   R08: {
     name: '되돌아감',

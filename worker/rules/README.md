@@ -17,7 +17,7 @@ Step/ElementSnapshot/API 스키마를 추가하거나 변경하지 않는다.
 | R04 | snapshot.occluded |
 | R05 | attempt.end_reason == loop. 단순 반복 클릭은 해당하지 않음 |
 | R06 | 화면(페이지 로드·SPA 라우트 변경)이 로드된 뒤 처음 행동하는 대상(click·type·select)이 로드 시 첫 화면 밖. 화면이 바뀔 때마다 다시 센다([ADR 0009](../../docs/adr/0009-r06-first-target.md)). first_view_scroll_px가 null인 나중 생성 요소는 제외 |
-| R07 | 측정 가능한 대상 중 ID 상위 ceil(N/10), min(width,height)<32, ID>0 |
+| R07 | 측정 가능한 대상 중 ID 상위 ceil(N/10), min(width,height)<24, ID>0. 24px는 WCAG 2.5.8 최소 크기다. 계획서의 32px에서 바꿨다([ADR 0012](../../docs/adr/0012-r07-24px.md)) |
 | R10 | axe button-name/link-name/label 등 명시된 이름·레이블 규칙 |
 
 R07의 표본 수 반올림·동률 처리는 계획서에 정의되지 않아 상위 ceil(N/10)개와

@@ -56,10 +56,34 @@ class FrameEffectTests(unittest.IsolatedAsyncioTestCase):
             await self.page.evaluate('document.querySelector("iframe").style.top="900px";document.querySelector("iframe").contentDocument.getElementById("visible").remove()')
         self.assertEqual((await self.observer.observe(action)).effect_type, 'no_change')
 
-    async def test_cross_origin_visibility_is_explicitly_incomplete(self):
+    async def cross_origin_frame(self, style):
         await self.page.route('https://frame.test/**', lambda route: route.fulfill(status=200, content_type='text/html', body='<p id="value">old</p>'))
-        await self.page.set_content('<iframe src="https://frame.test/"></iframe>')
+        await self.page.set_content(f'<p id="main">stable</p><iframe src="https://frame.test/" style="position:absolute;left:0;width:300px;height:300px;border:0;{style}"></iframe>')
         frame = self.page.frames[1]
-        await frame.locator('#value').wait_for()
-        with self.assertRaisesRegex(EffectObservationError, 'visibility incomplete'):
-            await self.observer.observe(lambda: frame.evaluate('document.getElementById("value").textContent="changed"'))
+        await frame.locator('#value').wait_for(state='attached')
+        return frame
+
+    # 다른 출처 iframe(댓글 위젯, 영상, 지도 등)은 자기가 페이지 어디에 있는지 안에서 알 수 없다.
+    # 그래서 iframe 요소가 화면(800x600)에 보이는지를 밖에서 확인해 판정한다 (EFFECTS.md)
+    async def test_visible_cross_origin_frame_change_is_dom_mutation(self):
+        frame = await self.cross_origin_frame('top:100px')
+        result = await self.observer.observe(lambda: frame.evaluate('document.getElementById("value").textContent="changed"'))
+        self.assertEqual(result.effect_type, 'dom_mutation')
+
+    async def test_visible_cross_origin_frame_without_change_is_no_change(self):
+        await self.cross_origin_frame('top:100px')
+        result = await self.observer.observe(lambda: self.page.evaluate('1'))
+        self.assertEqual(result.effect_type, 'no_change')
+
+    async def test_offscreen_cross_origin_frame_is_noise(self):
+        # 페이지 맨 아래 댓글 위젯처럼 화면 밖에 있으면 그 안의 변화는 사용자가 볼 수 없다
+        frame = await self.cross_origin_frame('top:2000px')
+        result = await self.observer.observe(lambda: frame.evaluate('document.getElementById("value").textContent="changed"'))
+        self.assertEqual(result.effect_type, 'no_change')
+        result = await self.observer.observe(lambda: self.page.evaluate('document.getElementById("main").textContent="changed"'))
+        self.assertEqual(result.effect_type, 'dom_mutation')
+
+    async def test_hidden_cross_origin_frame_is_noise(self):
+        frame = await self.cross_origin_frame('top:100px;visibility:hidden')
+        result = await self.observer.observe(lambda: frame.evaluate('document.getElementById("value").textContent="changed"'))
+        self.assertEqual(result.effect_type, 'no_change')

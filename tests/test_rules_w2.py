@@ -129,10 +129,10 @@ class RulesW2Tests(unittest.TestCase):
         self.assertEqual(later, [])
 
     def test_r07_top_tenth_width_boundary_ties_and_unmeasurable(self):
-        # 10 targets: the largest ID alone is the upper 10%.
-        result = r07.evaluate([target(31)] * 10, list(range(1, 11)))
+        # 10 targets: the largest ID alone is the upper 10%. Small = short side under 24px (ADR 0012).
+        result = r07.evaluate([target(23.9)] * 10, list(range(1, 11)))
         self.assertEqual([i for i, item in enumerate(result) if item], [9])
-        self.assertIsNone(r07.evaluate([target(32)], [10])[0])
+        self.assertIsNone(r07.evaluate([target(24)], [10])[0])
         self.assertIsNone(r07.evaluate([target(20)], [0])[0])
         self.assertEqual(r07.evaluate([target(0)], [None]), [None])
         self.assertEqual(len([v for v in r07.evaluate([target()] * 2, [2, 2]) if v]), 2)
@@ -140,6 +140,31 @@ class RulesW2Tests(unittest.TestCase):
             r07.evaluate([target()], [])
         with self.assertRaises(ValueError):
             r07.evaluate([target()], [float("inf")])
+
+    def test_r07_short_side_under_24px(self):
+        # ADR 0012: 짧은 변 24px 미만(WCAG 2.5.8)만 지적한다. 기대값은 PM이 확정한 표다 (2026-12-02).
+        # 대상이 하나뿐이면 그 대상이 경로의 상위 10%다.
+        def flagged(width, height):
+            item = target(bbox={"x": 0, "y": 0, "width": width, "height": height})
+            return r07.evaluate([item], [5])[0] is not None
+        self.assertTrue(flagged(23.9, 100))
+        self.assertFalse(flagged(24, 100))   # 경계: 24는 지적하지 않는다
+        self.assertTrue(flagged(100, 23.9))  # 가로·세로 중 짧은 변으로 본다
+        self.assertFalse(flagged(167, 30))   # play33 선택 상자
+        self.assertTrue(flagged(116, 20))    # point-nine RESERVATION: 판정과 다르지만 지적한다
+        for width, height in ((279, 17), (20, 20), (13, 13), (8, 14), (6.5, 15)):
+            self.assertTrue(flagged(width, height), (width, height))
+
+    def test_r07_top_tenth_count_and_easy_path(self):
+        # 대상 10개, 난이도 1~10, 모두 20x20: 상위 10%인 마지막 하나만
+        result = r07.evaluate([target(20)] * 10, list(range(1, 11)))
+        self.assertEqual([i for i, item in enumerate(result) if item], [9])
+        # 대상 11개면 상위 ceil(11/10)=2개
+        result = r07.evaluate([target(20)] * 11, list(range(1, 12)))
+        self.assertEqual([i for i, item in enumerate(result) if item], [9, 10])
+        # 모두 쉬운 경로(가장 어려운 이동이 1.2bit)에서도 상위 10%는 지적된다. 절대 하한은 발표 뒤에 정한다 (ADR 0012)
+        result = r07.evaluate([target(20)] * 3, [0.4, 0.8, 1.2])
+        self.assertEqual([i for i, item in enumerate(result) if item], [2])
 
     def test_step_bindings_and_axe_incomplete_not_promoted(self):
         items = evaluate_step(target(44), step_id=12, action="click", effect_type="no_change",

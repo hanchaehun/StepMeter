@@ -205,6 +205,15 @@ class EffectObserver:
                 try:
                     result = await frame.evaluate('(key) => globalThis[key]?.stop() ?? null', key)
                     if result is not None:
+                        if result.get('frameLocal', False) and frame != self.page.main_frame:
+                            # A cross-origin frame (e.g. a comment widget) cannot see where it sits in
+                            # the page, so it judged visibility inside its own viewport. Its frame
+                            # element decides whether the user saw any of it, as for navigated frames.
+                            shown = await self._frame_shown(frame)
+                            if shown is None:
+                                lost_context = True
+                            if not shown:
+                                continue
                         lost_context |= result.get('incomplete', False)
                         dom |= result['dom']
                         modal |= result['modal']

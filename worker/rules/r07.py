@@ -4,6 +4,10 @@ from collections.abc import Sequence
 from worker.rules.candidate import Candidate
 from worker.schemas import ElementSnapshot
 
+# 짧은 변이 이보다 작으면 작은 타겟이다. WCAG 2.5.8 Target Size (Minimum)의 24 CSS px.
+# 개발계획서의 32px에서 바꿨다 (ADR 0012).
+SMALL_SIDE_PX = 24
+
 
 def evaluate(snapshots: Sequence[ElementSnapshot], ids: Sequence[float | None]) -> list[Candidate | None]:
     """Top ceil(N/10) measurable targets; ties at the cutoff are included."""
@@ -18,6 +22,6 @@ def evaluate(snapshots: Sequence[ElementSnapshot], ids: Sequence[float | None]) 
     return [
         Candidate("R07", "medium", "작은 타겟의 이동 난이도가 경로의 상위 10%에 속합니다.", value, cutoff)
         if value is not None and value > 0 and value >= cutoff
-        and min(snapshot.bbox.width, snapshot.bbox.height) < 32 else None
+        and min(snapshot.bbox.width, snapshot.bbox.height) < SMALL_SIDE_PX else None
         for snapshot, value in zip(snapshots, ids)
     ]

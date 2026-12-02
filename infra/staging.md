@@ -100,6 +100,7 @@ PR #36 PM 리뷰에서 `/api` 리버스 프록시 사용은 승인됐다.
 3. worker 변수: 같은 DB·Redis 주소, `ANTHROPIC_API_KEY`, `STEPMETER_ENV=staging`.
    `STEPMETER_LLM`, `STEPMETER_FAKE_REPLIES`는 설정하지 않는다.
    `STEPMETER_MAX_PARALLEL_ATTEMPTS=1`(요금제 메모리 한도 1GB, 11/27, benchmark/w3.md 알려진 한계 12번).
+   12/3, gdgoc-ku.com 행사 페이지에서 실행 95·96·98·100의 시도 12번이 모두 `EffectObservationError@perform`으로 끝남. 원인은 페이지 아래 댓글 위젯(giscus, 다른 출처 iframe)이고 ADR 0013으로 고쳤다. 사진 크기와 `--disable-dev-shm-usage`는 원인이 아니었다(옵션을 넣고 잰 실행 98도 실패해 옵션은 다시 뺐다).
 4. R2 저장 코드가 main에 들어온 후 API·worker 양쪽에 PM이 준비한
    `STEPMETER_R2_ENDPOINT`, `STEPMETER_R2_BUCKET`, `STEPMETER_R2_ACCESS_KEY_ID`,
    `STEPMETER_R2_SECRET_ACCESS_KEY`를 비공개 변수로 설정한다. 버킷은 비공개,

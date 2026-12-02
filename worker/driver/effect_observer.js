@@ -1,6 +1,6 @@
 ({key, target, duration}) => {
   let until = 0;
-  const result = {dom: false, modal: false, incomplete: false};
+  const result = {dom: false, modal: false, incomplete: false, frameLocal: false};
   const noiseTokens = new Set(['carousel','swiper','slider','slick','banner','ad','MuiTouchRipple-root','MuiTouchRipple-ripple','MuiTouchRipple-child']);
   const roots = new Set();
   const observers = [];
@@ -71,8 +71,10 @@ function hasVisibleNativeIndicator(el) {
       if(!nonempty(rect))return false;
       if(win===win.top)return true;
       let frame;
-      try {frame=win.frameElement;}catch {result.incomplete=true;return false;}
-      if(!frame){result.incomplete=true;return false;}
+      try {frame=win.frameElement;}catch {frame=null;}
+      // Cross-origin parent: this frame cannot read its own place in the page. Judge inside the
+      // frame's viewport and say so; the caller checks the frame element from outside.
+      if(!frame){result.frameLocal=true;return true;}
       const box=frame.getBoundingClientRect();
       // Axis-aligned CSS scaling is supported. Rotated/skewed frame chains are
       // deliberately unclassified rather than claiming inaccurate visibility.

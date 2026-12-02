@@ -4,6 +4,8 @@
   대비 부족처럼 같은 문제가 시도마다 반복해서 저장되기 때문이다.
 - v1은 스크린샷 없이 글만 보낸다. 6.1은 해당 단계 스크린샷도 준다고 했지만,
   이슈마다 이미지를 보내면 측정 한 번보다 설명 비용이 더 커질 수 있어 뒤로 미뤘다.
+- v2부터 줄마다 "영향받는 사람" 칸을 넣는다. 규칙별로 정해 둔 문장(AUDIENCE)이다.
+  모두에게 해당하지 않는 문제를 "사용자는 …"처럼 쓰지 않게 하려는 것이다.
 - 답에 입력에 없던 숫자가 있으면 그 줄은 버리고 규칙이 쓴 템플릿 설명을 그대로 둔다 (6.1).
 - "대상: …"은 모델이 쓰지 않는다. update_explanation이 DB 원본에서 다시 붙인다 (#62, prompts/README.md).
 - 설명이 실패해도 측정 결과는 바뀌지 않는다. 템플릿 설명이 남을 뿐이다.
@@ -29,8 +31,8 @@ from worker.rules.persistence import update_explanation
 
 log = logging.getLogger(__name__)
 
-PROMPT = Path(__file__).resolve().parents[2] / "prompts/explain_v1.md"
-PROMPT_VERSION = "explain_v1"
+PROMPT = Path(__file__).resolve().parents[2] / "prompts/explain_v2.md"
+PROMPT_VERSION = "explain_v2"
 MAX_LINES = 60  # 한 번에 보내는 줄 수. 넘는 줄은 템플릿 설명을 그대로 둔다
 MAX_CHARS = 300
 # 답 길이 한도. 어댑터 기본값 1024(행동 JSON 하나용)로는 michi 한 run의 설명도 중간에 잘렸다 (run 13, 출력 1024토큰).
@@ -42,6 +44,23 @@ RULE_NAMES = {
     "R01": "작은 타겟", "R02": "대비 부족", "R03": "무반응 클릭", "R04": "가려진 요소",
     "R05": "반복 루프", "R06": "첫 화면 밖 핵심 요소", "R07": "먼 이동 + 작은 타겟",
     "R08": "되돌아감", "R09": "기대 불일치", "R10": "이름 없는 요소", "R11": "키보드 가림",
+}
+# 규칙마다 누가 불편을 겪는지 (explain_v2). 모델이 고르지 않고 이 표를 그대로 보낸다.
+# 숫자는 넣지 않는다: 이 칸도 fields()에 들어가므로, 숫자가 있으면 답의 숫자 검사가 그 숫자를 통과시킨다.
+EVERYONE = "모든 사용자"
+AUDIENCE = {
+    "R01": "손이 떨리거나 손가락으로 누르는 사람",
+    "R02": "시력이 약한 사람, 나이가 많은 사람, 햇빛 아래에서 화면을 보는 사람",
+    "R03": EVERYONE,
+    "R04": EVERYONE,
+    # 반복 루프는 AI가 겪은 일이다. 사람도 맴돈다고 쓰지 않게 사람 대신 이 말을 보낸다 (explain_v2 쓰는 방법 8번).
+    "R05": "AI 측정에서 확인됨, 사람은 다를 수 있음",
+    "R06": "모든 사용자, 특히 화면이 작은 기기를 쓰는 사람",
+    "R07": "마우스나 손 조작이 불편한 사람",
+    "R08": EVERYONE,
+    "R09": EVERYONE,
+    "R10": "화면 낭독기를 쓰는 시각장애인, 음성으로 조작하는 사람",
+    "R11": "휴대폰 사용자",
 }
 SEVERITY = {"high": "높음", "medium": "중간", "low": "낮음"}
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
@@ -98,7 +117,8 @@ def group(issues: Sequence[IssueText]) -> list[tuple[IssueText, list[int]]]:
 
 def fields(issue: IssueText) -> list[str]:
     """한 줄의 칸 (번호 제외). 숫자 검사도 이 칸들만 기준으로 한다."""
-    return [RULE_NAMES.get(issue.rule_id, issue.rule_id), SEVERITY.get(issue.severity, issue.severity),
+    return [RULE_NAMES.get(issue.rule_id, issue.rule_id), AUDIENCE.get(issue.rule_id, EVERYONE),
+            SEVERITY.get(issue.severity, issue.severity),
             _number(issue.measured), _number(issue.threshold), _clean(issue.element_key) or "-",
             _clean(issue.prose) or "-"]
 
