@@ -44,7 +44,8 @@ rounded-corner clipping and pixel-level occlusion are not modeled by this observ
 
 
 DOM exclusions: invisible/offscreen nodes, ancestors with role timer/marquee,
-aria-live off, or exact class tokens carousel/swiper/slider/slick/banner/ad. An
+aria-live off, or exact class tokens carousel/swiper/slider/slick/banner/ad/
+MuiTouchRipple-root/MuiTouchRipple-ripple/MuiTouchRipple-child. An
 action inside such a container exempts that container only. Numeric/colon/space
 text-only differences are ignored. Removed-node evidence uses cached pre-removal
 visibility refreshed on mutations and every 25 ms. Changes to target/aria-controls
